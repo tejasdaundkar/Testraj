@@ -1,53 +1,108 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { Toaster } from '@/components/ui/sonner';
+import LoginPage from './pages/LoginPage';
+import DashboardLayout from './components/DashboardLayout';
+import Dashboard from './pages/Dashboard';
+import TripEntry from './pages/TripEntry';
+import TripList from './pages/TripList';
+import InvoiceGenerate from './pages/InvoiceGenerate';
+import InvoicePreview from './pages/InvoicePreview';
+import InvoiceList from './pages/InvoiceList';
+import VehicleMaster from './pages/VehicleMaster';
+import RouteMaster from './pages/RouteMaster';
+import RateMaster from './pages/RateMaster';
+import CompanySettings from './pages/CompanySettings';
+import UserManagement from './pages/UserManagement';
+import './App.css';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const ProtectedRoute = ({ children, adminOnly = false }) => {
+  const { user, loading } = useAuth();
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-lg font-heading">Loading...</div>
+      </div>
+    );
+  }
 
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
+  if (adminOnly && user.role !== 'ADMIN') {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
 };
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Dashboard />} />
+        <Route path="trips/new" element={<TripEntry />} />
+        <Route path="trips/edit/:id" element={<TripEntry />} />
+        <Route path="trips" element={<TripList />} />
+        <Route path="invoices/generate" element={<InvoiceGenerate />} />
+        <Route path="invoices/:billNumber/preview" element={<InvoicePreview />} />
+        <Route path="invoices" element={<InvoiceList />} />
+        <Route path="vehicles" element={<VehicleMaster />} />
+        <Route
+          path="routes"
+          element={
+            <ProtectedRoute adminOnly>
+              <RouteMaster />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="rate-master"
+          element={
+            <ProtectedRoute adminOnly>
+              <RateMaster />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="company-settings"
+          element={
+            <ProtectedRoute adminOnly>
+              <CompanySettings />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="users"
+          element={
+            <ProtectedRoute adminOnly>
+              <UserManagement />
+            </ProtectedRoute>
+          }
+        />
+      </Route>
+    </Routes>
+  );
+}
 
 function App() {
   return (
-    <div className="App">
+    <AuthProvider>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
+        <AppRoutes />
+        <Toaster position="top-right" />
       </BrowserRouter>
-    </div>
+    </AuthProvider>
   );
 }
 
