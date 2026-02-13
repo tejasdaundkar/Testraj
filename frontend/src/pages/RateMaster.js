@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Save } from 'lucide-react';
+import { Save, Plus, Trash2 } from 'lucide-react';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
 
@@ -58,6 +58,24 @@ const RateMaster = () => {
     }
   };
 
+  const addNewSlab = () => {
+    setSlabs([...slabs, { weight: '', single_trip_rate: 0, return_trip_rate: 0 }]);
+  };
+
+  const removeSlab = (index) => {
+    if (slabs.length <= 1) {
+      toast.error('At least one weight slab is required');
+      return;
+    }
+    setSlabs(slabs.filter((_, i) => i !== index));
+  };
+
+  const updateSlabWeight = (index, value) => {
+    const updated = [...slabs];
+    updated[index].weight = value;
+    setSlabs(updated);
+  };
+
   const updateSlabRate = (index, field, value) => {
     const updated = [...slabs];
     updated[index][field] = parseFloat(value) || 0;
@@ -67,6 +85,13 @@ const RateMaster = () => {
   const handleSave = async () => {
     if (!selectedRouteId) {
       toast.error('Please select a route');
+      return;
+    }
+
+    // Validate all slabs have weights
+    const invalidSlabs = slabs.filter(slab => !slab.weight || slab.weight.trim() === '');
+    if (invalidSlabs.length > 0) {
+      toast.error('Please fill in all weight slab names');
       return;
     }
 
@@ -131,13 +156,47 @@ const RateMaster = () => {
               </div>
 
               <div className="space-y-4">
-                <h3 className="font-heading font-bold text-lg text-slate-900">Weight Slabs</h3>
+                <div className="flex items-center justify-between">
+                  <h3 className="font-heading font-bold text-lg text-slate-900">Weight Slabs</h3>
+                  <Button
+                    onClick={addNewSlab}
+                    data-testid="add-weight-slab-button"
+                    variant="outline"
+                    className="font-body"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Weight Slab
+                  </Button>
+                </div>
+                
                 {slabs.map((slab, index) => (
                   <Card key={index} className="border-slate-200">
                     <CardHeader className="pb-3">
-                      <CardTitle className="font-heading text-lg font-semibold text-slate-900">
-                        {slab.weight}
-                      </CardTitle>
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1 mr-4">
+                          <Label className="font-body font-medium text-slate-700 mb-1.5 block">
+                            Weight Slab Name
+                          </Label>
+                          <Input
+                            data-testid={`weight-name-${index}`}
+                            value={slab.weight}
+                            onChange={(e) => updateSlabWeight(index, e.target.value)}
+                            className="h-10 font-body"
+                            placeholder="e.g., 2 Ton, 5 Ton, 10 Ton"
+                          />
+                        </div>
+                        {slabs.length > 1 && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeSlab(index)}
+                            data-testid={`remove-slab-${index}`}
+                            className="mt-6"
+                          >
+                            <Trash2 className="h-4 w-4 text-red-600" />
+                          </Button>
+                        )}
+                      </div>
                     </CardHeader>
                     <CardContent>
                       <div className="grid grid-cols-2 gap-4">
