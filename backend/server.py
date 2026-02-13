@@ -1,4 +1,6 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +8,14 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-
+from typing import List, Optional
+from datetime import datetime, timezone, timedelta
+from passlib.context import CryptContext
+from jose import JWTError, jwt
+import io
+from openpyxl import Workbook
+from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
+from openpyxl.utils import get_column_letter
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,54 +25,605 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# Security
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+security = HTTPBearer()
+SECRET_KEY = os.environ.get("JWT_SECRET", "transport-billing-secret-key-change-in-production")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 24 hours
 
-# Create a router with the /api prefix
+app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+# ============ MODELS ============
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+class UserCreate(BaseModel):
+    username: str
+    password: str
+    role: str = "OPERATOR"
+
+class UserResponse(BaseModel):
+    username: str
+    role: str
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str
+    user: UserResponse
+
+class ChangePasswordRequest(BaseModel):
+    old_password: str
+    new_password: str
+
+class CompanySettings(BaseModel):
+    company_name: str
+    company_address: str
+    mobile: str
     client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    client_address: str
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class Route(BaseModel):
+    from_location: str
+    to_location: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class RouteResponse(BaseModel):
+    id: str
+    from_location: str
+    to_location: str
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+class WeightSlab(BaseModel):
+    weight: str  # "2 Ton", "5 Ton", "10 Ton"
+    single_trip_rate: float
+    return_trip_rate: float
+
+class RateMaster(BaseModel):
+    route_id: str
+    slabs: List[WeightSlab]
+
+class RateMasterResponse(BaseModel):
+    id: str
+    route_id: str
+    slabs: List[WeightSlab]
+
+class Vehicle(BaseModel):
+    vehicle_number: str
+
+class VehicleResponse(BaseModel):
+    id: str
+    vehicle_number: str
+
+class ExtraCharge(BaseModel):
+    description: str
+    amount: float
+
+class TripCreate(BaseModel):
+    date: str  # YYYY-MM-DD
+    from_location: str
+    to_location: str
+    vehicle: str
+    weight: str
+    trip_type: str  # "Single" or "Return"
+    category: str  # "Regular", "Dispatch", "Local"
+    challan_number: Optional[str] = None
+    base_rent: float
+    extra_charges: List[ExtraCharge] = []
+    final_rent: float
+
+class TripResponse(BaseModel):
+    id: str
+    date: str
+    from_location: str
+    to_location: str
+    vehicle: str
+    weight: str
+    trip_type: str
+    category: str
+    challan_number: Optional[str]
+    base_rent: float
+    extra_charges: List[ExtraCharge]
+    final_rent: float
+
+class InvoiceGenerateRequest(BaseModel):
+    from_date: str
+    to_date: str
+    category: str  # "Regular" or "Local"
+
+class InvoiceResponse(BaseModel):
+    bill_number: int
+    category: str
+    from_date: str
+    to_date: str
+    total_amount: float
+    regular_trips: List[TripResponse]
+    dispatch_trips: List[TripResponse]
+    created_at: str
+
+class RateCalculateRequest(BaseModel):
+    from_location: str
+    to_location: str
+    weight: str
+    trip_type: str
+
+class RateCalculateResponse(BaseModel):
+    rate: Optional[float]
+    found: bool
+
+# ============ AUTH HELPERS ============
+
+def verify_password(plain_password, hashed_password):
+    return pwd_context.verify(plain_password, hashed_password)
+
+def get_password_hash(password):
+    return pwd_context.hash(password)
+
+def create_access_token(data: dict):
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            raise HTTPException(status_code=401, detail="Invalid authentication credentials")
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid authentication credentials")
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    user = await db.users.find_one({"username": username}, {"_id": 0})
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+async def get_admin_user(current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != "ADMIN":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return current_user
 
-# Include the router in the main app
+# ============ SEED DATA ============
+
+async def seed_default_data():
+    # Check if users exist
+    admin_exists = await db.users.find_one({"username": "admin"})
+    if not admin_exists:
+        admin = {
+            "username": "admin",
+            "password": get_password_hash("Admin@123"),
+            "role": "ADMIN"
+        }
+        await db.users.insert_one(admin)
+        logging.info("Default admin user created")
+    
+    operator_exists = await db.users.find_one({"username": "operator"})
+    if not operator_exists:
+        operator = {
+            "username": "operator",
+            "password": get_password_hash("Operator@123"),
+            "role": "OPERATOR"
+        }
+        await db.users.insert_one(operator)
+        logging.info("Default operator user created")
+    
+    # Initialize bill counter
+    counter_exists = await db.counters.find_one({"_id": "bill_number"})
+    if not counter_exists:
+        await db.counters.insert_one({"_id": "bill_number", "sequence_value": 0})
+        logging.info("Bill counter initialized")
+
+@app.on_event("startup")
+async def startup_event():
+    await seed_default_data()
+
+# ============ AUTH ROUTES ============
+
+@api_router.post("/auth/login", response_model=LoginResponse)
+async def login(request: LoginRequest):
+    user = await db.users.find_one({"username": request.username}, {"_id": 0})
+    if not user or not verify_password(request.password, user["password"]):
+        raise HTTPException(status_code=401, detail="Incorrect username or password")
+    
+    access_token = create_access_token(data={"sub": user["username"]})
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {"username": user["username"], "role": user["role"]}
+    }
+
+@api_router.get("/auth/me", response_model=UserResponse)
+async def get_me(current_user: dict = Depends(get_current_user)):
+    return {"username": current_user["username"], "role": current_user["role"]}
+
+@api_router.post("/auth/change-password")
+async def change_password(request: ChangePasswordRequest, current_user: dict = Depends(get_current_user)):
+    if not verify_password(request.old_password, current_user["password"]):
+        raise HTTPException(status_code=400, detail="Incorrect old password")
+    
+    new_hashed = get_password_hash(request.new_password)
+    await db.users.update_one(
+        {"username": current_user["username"]},
+        {"$set": {"password": new_hashed}}
+    )
+    return {"message": "Password changed successfully"}
+
+# ============ COMPANY SETTINGS ============
+
+@api_router.get("/company-settings")
+async def get_company_settings(current_user: dict = Depends(get_current_user)):
+    settings = await db.company_settings.find_one({}, {"_id": 0})
+    if not settings:
+        return {}
+    return settings
+
+@api_router.put("/company-settings")
+async def update_company_settings(settings: CompanySettings, current_user: dict = Depends(get_admin_user)):
+    await db.company_settings.delete_many({})
+    await db.company_settings.insert_one(settings.model_dump())
+    return {"message": "Company settings updated successfully"}
+
+# ============ ROUTES ============
+
+@api_router.get("/routes", response_model=List[RouteResponse])
+async def get_routes(current_user: dict = Depends(get_current_user)):
+    routes = await db.routes.find({}, {"_id": 0}).to_list(1000)
+    return [{"id": r["id"], "from_location": r["from_location"], "to_location": r["to_location"]} for r in routes]
+
+@api_router.post("/routes", response_model=RouteResponse)
+async def create_route(route: Route, current_user: dict = Depends(get_admin_user)):
+    import uuid
+    route_id = str(uuid.uuid4())
+    doc = {"id": route_id, **route.model_dump()}
+    await db.routes.insert_one(doc)
+    return {"id": route_id, **route.model_dump()}
+
+@api_router.delete("/routes/{route_id}")
+async def delete_route(route_id: str, current_user: dict = Depends(get_admin_user)):
+    await db.routes.delete_one({"id": route_id})
+    await db.rate_master.delete_one({"route_id": route_id})
+    return {"message": "Route deleted successfully"}
+
+# ============ RATE MASTER ============
+
+@api_router.get("/rate-master/{route_id}")
+async def get_rate_master(route_id: str, current_user: dict = Depends(get_current_user)):
+    rate = await db.rate_master.find_one({"route_id": route_id}, {"_id": 0})
+    if not rate:
+        return {"route_id": route_id, "slabs": []}
+    return rate
+
+@api_router.put("/rate-master")
+async def update_rate_master(rate: RateMaster, current_user: dict = Depends(get_admin_user)):
+    await db.rate_master.update_one(
+        {"route_id": rate.route_id},
+        {"$set": rate.model_dump()},
+        upsert=True
+    )
+    return {"message": "Rate master updated successfully"}
+
+@api_router.post("/rate-master/calculate", response_model=RateCalculateResponse)
+async def calculate_rate(request: RateCalculateRequest, current_user: dict = Depends(get_current_user)):
+    # Find route
+    route = await db.routes.find_one({
+        "from_location": request.from_location,
+        "to_location": request.to_location
+    })
+    
+    if not route:
+        return {"rate": None, "found": False}
+    
+    # Find rate master
+    rate_master = await db.rate_master.find_one({"route_id": route["id"]})
+    if not rate_master:
+        return {"rate": None, "found": False}
+    
+    # Find matching slab
+    for slab in rate_master["slabs"]:
+        if slab["weight"] == request.weight:
+            rate = slab["single_trip_rate"] if request.trip_type == "Single" else slab["return_trip_rate"]
+            return {"rate": rate, "found": True}
+    
+    return {"rate": None, "found": False}
+
+# ============ VEHICLES ============
+
+@api_router.get("/vehicles", response_model=List[VehicleResponse])
+async def get_vehicles(current_user: dict = Depends(get_current_user)):
+    vehicles = await db.vehicles.find({}, {"_id": 0}).to_list(1000)
+    return vehicles
+
+@api_router.post("/vehicles", response_model=VehicleResponse)
+async def create_vehicle(vehicle: Vehicle, current_user: dict = Depends(get_admin_user)):
+    import uuid
+    vehicle_id = str(uuid.uuid4())
+    doc = {"id": vehicle_id, **vehicle.model_dump()}
+    await db.vehicles.insert_one(doc)
+    return {"id": vehicle_id, **vehicle.model_dump()}
+
+@api_router.delete("/vehicles/{vehicle_id}")
+async def delete_vehicle(vehicle_id: str, current_user: dict = Depends(get_admin_user)):
+    await db.vehicles.delete_one({"id": vehicle_id})
+    return {"message": "Vehicle deleted successfully"}
+
+# ============ TRIPS ============
+
+@api_router.get("/trips", response_model=List[TripResponse])
+async def get_trips(current_user: dict = Depends(get_current_user)):
+    trips = await db.trips.find({}, {"_id": 0}).sort("date", -1).to_list(1000)
+    return trips
+
+@api_router.post("/trips", response_model=TripResponse)
+async def create_trip(trip: TripCreate, current_user: dict = Depends(get_current_user)):
+    import uuid
+    trip_id = str(uuid.uuid4())
+    doc = {"id": trip_id, **trip.model_dump()}
+    await db.trips.insert_one(doc)
+    return {"id": trip_id, **trip.model_dump()}
+
+@api_router.put("/trips/{trip_id}")
+async def update_trip(trip_id: str, trip: TripCreate, current_user: dict = Depends(get_current_user)):
+    await db.trips.update_one({"id": trip_id}, {"$set": trip.model_dump()})
+    return {"id": trip_id, **trip.model_dump()}
+
+@api_router.delete("/trips/{trip_id}")
+async def delete_trip(trip_id: str, current_user: dict = Depends(get_current_user)):
+    await db.trips.delete_one({"id": trip_id})
+    return {"message": "Trip deleted successfully"}
+
+# ============ INVOICES ============
+
+async def get_next_bill_number():
+    result = await db.counters.find_one_and_update(
+        {"_id": "bill_number"},
+        {"$inc": {"sequence_value": 1}},
+        return_document=True
+    )
+    return result["sequence_value"]
+
+@api_router.post("/invoices/generate", response_model=InvoiceResponse)
+async def generate_invoice(request: InvoiceGenerateRequest, current_user: dict = Depends(get_current_user)):
+    # Fetch regular trips
+    regular_trips = await db.trips.find({
+        "date": {"$gte": request.from_date, "$lte": request.to_date},
+        "category": "Regular"
+    }, {"_id": 0}).sort("date", 1).to_list(1000)
+    
+    # Fetch dispatch trips
+    dispatch_trips = await db.trips.find({
+        "date": {"$gte": request.from_date, "$lte": request.to_date},
+        "category": "Dispatch"
+    }, {"_id": 0}).sort("date", 1).to_list(1000)
+    
+    if request.category == "Local":
+        regular_trips = await db.trips.find({
+            "date": {"$gte": request.from_date, "$lte": request.to_date},
+            "category": "Local"
+        }, {"_id": 0}).sort("date", 1).to_list(1000)
+        dispatch_trips = []
+    
+    all_trips = regular_trips + dispatch_trips
+    if not all_trips:
+        raise HTTPException(status_code=400, detail="No trips found for the selected date range")
+    
+    total_amount = sum(t["final_rent"] for t in all_trips)
+    bill_number = await get_next_bill_number()
+    
+    invoice = {
+        "bill_number": bill_number,
+        "category": request.category,
+        "from_date": request.from_date,
+        "to_date": request.to_date,
+        "total_amount": total_amount,
+        "regular_trips": regular_trips,
+        "dispatch_trips": dispatch_trips,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.invoices.insert_one(invoice)
+    
+    return invoice
+
+@api_router.get("/invoices/{bill_number}")
+async def get_invoice(bill_number: int, current_user: dict = Depends(get_current_user)):
+    invoice = await db.invoices.find_one({"bill_number": bill_number}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    return invoice
+
+@api_router.get("/invoices")
+async def get_all_invoices(current_user: dict = Depends(get_current_user)):
+    invoices = await db.invoices.find({}, {"_id": 0}).sort("bill_number", -1).to_list(100)
+    return invoices
+
+# ============ EXCEL EXPORT ============
+
+@api_router.get("/invoices/{bill_number}/excel")
+async def export_invoice_excel(bill_number: int, current_user: dict = Depends(get_current_user)):
+    invoice = await db.invoices.find_one({"bill_number": bill_number}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    company = await db.company_settings.find_one({}, {"_id": 0})
+    if not company:
+        raise HTTPException(status_code=400, detail="Company settings not configured")
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = f"Invoice {bill_number}"
+    
+    # Styles
+    header_font = Font(bold=True, size=12)
+    border_style = Border(
+        left=Side(style='thin'),
+        right=Side(style='thin'),
+        top=Side(style='thin'),
+        bottom=Side(style='thin')
+    )
+    
+    regular_trips = invoice["regular_trips"]
+    dispatch_trips = invoice["dispatch_trips"]
+    all_trips = regular_trips + dispatch_trips
+    
+    # Header
+    ws.merge_cells('A1:F1')
+    ws['A1'] = company["company_name"]
+    ws['A1'].font = Font(bold=True, size=14)
+    ws['A1'].alignment = Alignment(horizontal='center')
+    
+    ws.merge_cells('A2:F2')
+    ws['A2'] = company["company_address"]
+    ws['A2'].alignment = Alignment(horizontal='center')
+    
+    ws.merge_cells('A3:F3')
+    ws['A3'] = f"Mobile: {company['mobile']}"
+    ws['A3'].alignment = Alignment(horizontal='center')
+    
+    ws.merge_cells('A5:F5')
+    ws['A5'] = f"Bill No: {bill_number}"
+    ws['A5'].font = header_font
+    
+    ws['A6'] = f"Client: {company['client_name']}"
+    ws['A7'] = f"Address: {company['client_address']}"
+    ws['A8'] = f"Period: {invoice['from_date']} to {invoice['to_date']}"
+    
+    # Table headers
+    row = 10
+    headers = ['Date', 'Description', 'Vehicle No', 'Ch. No', 'Amount', 'Weight']
+    for col_num, header in enumerate(headers, 1):
+        cell = ws.cell(row=row, column=col_num, value=header)
+        cell.font = header_font
+        cell.border = border_style
+        cell.alignment = Alignment(horizontal='center')
+    
+    row += 1
+    start_row = row
+    
+    # Regular trips
+    for trip in regular_trips:
+        ws.cell(row=row, column=1, value=trip['date']).border = border_style
+        desc = f"{trip['from_location']} → {trip['to_location']} ({trip['trip_type']})"
+        ws.cell(row=row, column=2, value=desc).border = border_style
+        ws.cell(row=row, column=3, value=trip['vehicle']).border = border_style
+        ws.cell(row=row, column=4, value=trip.get('challan_number', '')).border = border_style
+        ws.cell(row=row, column=5, value=trip['final_rent']).border = border_style
+        ws.cell(row=row, column=6, value=trip['weight']).border = border_style
+        row += 1
+        
+        # Check for page break (15 rows per page)
+        if (row - start_row) % 15 == 0 and dispatch_trips and trip != regular_trips[-1]:
+            row += 1  # Add spacing
+    
+    # Dispatch section
+    if dispatch_trips:
+        # Force new page (add spacing)
+        if (row - start_row) % 15 != 0:
+            while (row - start_row) % 15 != 0:
+                row += 1
+        
+        ws.merge_cells(f'A{row}:F{row}')
+        ws[f'A{row}'] = "Dispatch Trips"
+        ws[f'A{row}'].font = Font(bold=True, size=11)
+        ws[f'A{row}'].alignment = Alignment(horizontal='center')
+        row += 1
+        
+        for trip in dispatch_trips:
+            ws.cell(row=row, column=1, value=trip['date']).border = border_style
+            desc = f"{trip['from_location']} → {trip['to_location']} ({trip['trip_type']})"
+            ws.cell(row=row, column=2, value=desc).border = border_style
+            ws.cell(row=row, column=3, value=trip['vehicle']).border = border_style
+            ws.cell(row=row, column=4, value=trip.get('challan_number', '')).border = border_style
+            ws.cell(row=row, column=5, value=trip['final_rent']).border = border_style
+            ws.cell(row=row, column=6, value=trip['weight']).border = border_style
+            row += 1
+    
+    # Grand total
+    row += 1
+    ws.merge_cells(f'A{row}:D{row}')
+    ws[f'A{row}'] = "Grand Total"
+    ws[f'A{row}'].font = header_font
+    ws[f'A{row}'].alignment = Alignment(horizontal='right')
+    ws.cell(row=row, column=5, value=invoice['total_amount']).font = header_font
+    ws.cell(row=row, column=5).border = border_style
+    
+    # Footer
+    row += 3
+    ws.merge_cells(f'A{row}:F{row}')
+    ws[f'A{row}'] = "Software by BML Technology"
+    ws[f'A{row}'].alignment = Alignment(horizontal='center')
+    ws[f'A{row}'].font = Font(size=9, italic=True)
+    
+    # Column widths
+    ws.column_dimensions['A'].width = 12
+    ws.column_dimensions['B'].width = 35
+    ws.column_dimensions['C'].width = 15
+    ws.column_dimensions['D'].width = 12
+    ws.column_dimensions['E'].width = 12
+    ws.column_dimensions['F'].width = 12
+    
+    # Save to BytesIO
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename=invoice_{bill_number}.xlsx"}
+    )
+
+# ============ USERS MANAGEMENT (ADMIN ONLY) ============
+
+@api_router.get("/users", response_model=List[UserResponse])
+async def get_users(current_user: dict = Depends(get_admin_user)):
+    users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(100)
+    return users
+
+@api_router.post("/users", response_model=UserResponse)
+async def create_user(user: UserCreate, current_user: dict = Depends(get_admin_user)):
+    existing = await db.users.find_one({"username": user.username})
+    if existing:
+        raise HTTPException(status_code=400, detail="Username already exists")
+    
+    doc = {
+        "username": user.username,
+        "password": get_password_hash(user.password),
+        "role": user.role
+    }
+    await db.users.insert_one(doc)
+    return {"username": user.username, "role": user.role}
+
+@api_router.delete("/users/{username}")
+async def delete_user(username: str, current_user: dict = Depends(get_admin_user)):
+    if username in ["admin", "operator"]:
+        raise HTTPException(status_code=400, detail="Cannot delete default users")
+    await db.users.delete_one({"username": username})
+    return {"message": "User deleted successfully"}
+
+# ============ DASHBOARD STATS ============
+
+@api_router.get("/dashboard/stats")
+async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
+    total_trips = await db.trips.count_documents({})
+    total_vehicles = await db.vehicles.count_documents({})
+    total_routes = await db.routes.count_documents({})
+    total_invoices = await db.invoices.count_documents({})
+    
+    # Recent trips
+    recent_trips = await db.trips.find({}, {"_id": 0}).sort("date", -1).limit(5).to_list(5)
+    
+    return {
+        "total_trips": total_trips,
+        "total_vehicles": total_vehicles,
+        "total_routes": total_routes,
+        "total_invoices": total_invoices,
+        "recent_trips": recent_trips
+    }
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +634,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
