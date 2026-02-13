@@ -1,0 +1,142 @@
+{
+  "identity": {
+    "name": "TransportFlow",
+    "archetype": "The Performance Pro (Logistics Edition)",
+    "vibe": "Precision, Authority, Clarity",
+    "theme_mode": "light"
+  },
+  "typography": {
+    "fonts": {
+      "heading": "Chivo",
+      "body": "Inter",
+      "mono": "JetBrains Mono"
+    },
+    "google_fonts_import": "https://fonts.googleapis.com/css2?family=Chivo:wght@400;600;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+    "usage": {
+      "h1": "font-heading font-black text-4xl tracking-tight text-slate-900",
+      "h2": "font-heading font-bold text-2xl tracking-tight text-slate-900",
+      "h3": "font-heading font-semibold text-xl text-slate-800",
+      "body": "font-body text-slate-600 leading-relaxed",
+      "data": "font-mono text-sm text-slate-700",
+      "label": "font-body text-xs font-semibold uppercase tracking-wider text-slate-500"
+    }
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "DEFAULT": "#1E40AF",
+        "foreground": "#FFFFFF",
+        "hover": "#1E3A8A"
+      },
+      "secondary": {
+        "DEFAULT": "#F1F5F9",
+        "foreground": "#0F172A"
+      },
+      "accent": {
+        "DEFAULT": "#F8FAFC",
+        "foreground": "#0F172A"
+      },
+      "background": "#FFFFFF",
+      "surface": "#F8FAFC",
+      "border": "#E2E8F0",
+      "success": "#10B981",
+      "warning": "#F59E0B",
+      "error": "#EF4444"
+    },
+    "tailwind_extension": {
+      "colors": {
+        "brand": {
+          "50": "#eff6ff",
+          "100": "#dbeafe",
+          "200": "#bfdbfe",
+          "300": "#93c5fd",
+          "400": "#60a5fa",
+          "500": "#3b82f6",
+          "600": "#2563eb",
+          "700": "#1d4ed8",
+          "800": "#1e40af",
+          "900": "#1e3a8a",
+          "950": "#172554"
+        }
+      }
+    }
+  },
+  "layout": {
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "dashboard_grid": "grid grid-cols-1 md:grid-cols-12 gap-6",
+    "spacing": {
+      "section": "py-12",
+      "card_padding": "p-6"
+    },
+    "sidebar": {
+      "width": "w-64",
+      "collapsed_width": "w-16",
+      "bg": "bg-slate-900",
+      "text": "text-slate-300",
+      "active_text": "text-white",
+      "active_bg": "bg-blue-700"
+    }
+  },
+  "components": {
+    "card": {
+      "base": "bg-white border border-slate-200 rounded-lg shadow-sm",
+      "header": "px-6 py-4 border-b border-slate-100",
+      "body": "p-6"
+    },
+    "button": {
+      "primary": "bg-brand-700 hover:bg-brand-800 text-white font-medium py-2 px-4 rounded-md shadow-sm transition-all duration-200 active:scale-95",
+      "secondary": "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium py-2 px-4 rounded-md transition-all duration-200",
+      "ghost": "bg-transparent hover:bg-slate-100 text-slate-600 hover:text-slate-900 py-2 px-4 rounded-md"
+    },
+    "input": {
+      "base": "flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+      "label": "block text-sm font-medium text-slate-700 mb-1.5"
+    },
+    "table": {
+      "wrapper": "w-full overflow-auto rounded-md border border-slate-200",
+      "header": "bg-slate-50 border-b border-slate-200",
+      "header_cell": "h-12 px-4 text-left align-middle font-medium text-slate-500 [&:has([role=checkbox])]:pr-0",
+      "row": "border-b border-slate-100 transition-colors hover:bg-slate-50/50 data-[state=selected]:bg-slate-50",
+      "cell": "p-4 align-middle [&:has([role=checkbox])]:pr-0 font-mono text-sm"
+    },
+    "invoice_preview": {
+      "paper": "bg-white shadow-lg mx-auto max-w-[210mm] min-h-[297mm] p-[10mm] md:p-[15mm] print:shadow-none print:p-0 print:max-w-none print:min-h-0"
+    }
+  },
+  "visual_enhancers": {
+    "glass": "bg-white/80 backdrop-blur-md border-b border-slate-200/50",
+    "subtle_pattern": "bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20",
+    "print_styles": "@media print { body { background: white; } .no-print { display: none; } .print-break-inside-avoid { break-inside: avoid; } }"
+  },
+  "images": {
+    "login_bg": {
+      "url": "https://images.unsplash.com/photo-1766785368863-f2188a8c8b32?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwxfHxsb2dpc3RpY3MlMjB0cnVjayUyMGhpZ2h3YXklMjB0cmFuc3BvcnR8ZW58MHx8fHwxNzcxMDAyNzQyfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Trucks on highway with mountains",
+      "category": "background"
+    },
+    "dashboard_hero": {
+      "url": "https://images.unsplash.com/photo-1766561994067-dbd575e1cff2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHw0fHxsb2dpc3RpY3MlMjB0cnVjayUyMGhpZ2h3YXklMjB0cmFuc3BvcnR8ZW58MHx8fHwxNzcxMDAyNzQyfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Blue truck on highway",
+      "category": "hero"
+    }
+  },
+  "instructions_to_main_agent": [
+    "CRITICAL: Use .js or .jsx extensions for all React files. Do NOT use .tsx.",
+    "THEME: Enforce Light Mode. Do not implement a dark mode toggle unless strictly necessary. The brand is 'Paper & Ink'.",
+    "LAYOUT: Use a Sidebar Layout for the authenticated area. Sidebar should be dark (Slate-900) to contrast with the light content area.",
+    "FORMS: Use 'react-hook-form' with 'zod' for validation. This is a data-heavy app; validation must be instant.",
+    "AUTOCOMPLETE: Implement a reusable 'Combobox' component using Shadcn's Command primitive for 'From', 'To', and 'Vehicle' fields.",
+    "PRINTING: The Invoice Preview page must have a specific '@media print' block in its CSS (or use Tailwind 'print:' modifiers) to hide the sidebar, header, and buttons when printing.",
+    "TABLES: Use 'TanStack Table' (if available) or standard HTML tables styled with the classes defined in 'components.table'. Ensure columns align numerically (right-align for currency/weights).",
+    "NOTIFICATIONS: Use 'sonner' for all success/error toasts.",
+    "ICONS: Use 'lucide-react'. Prefer thin strokes (stroke-width={1.5}) for a refined look."
+  ],
+  "universal_guidelines": [
+    "Do not use generic centered layouts. Use density-optimized grids.",
+    "Create depth through subtle borders (border-slate-200) rather than heavy shadows.",
+    "Every interaction needs micro-animations (hover states, active states).",
+    "Use 2-3x more spacing than feels comfortable in the 'Marketing' areas, but keep 'Data Entry' areas compact (density is key for operators).",
+    "Never use AI assistant emojis.",
+    "All interactive elements MUST include 'data-testid'."
+  ]
+}
