@@ -27,7 +27,7 @@ const TripEntry = () => {
 
   const [locations, setLocations] = useState([]);
   const [vehicles, setVehicles] = useState([]);
-  const [weights] = useState(['2 Ton', '5 Ton', '10 Ton']);
+  const [weights, setWeights] = useState(['2 Ton', '5 Ton', '10 Ton']);
   const [extraChargesEnabled, setExtraChargesEnabled] = useState(false);
   const [extraCharges, setExtraCharges] = useState([]);
   const [baseRent, setBaseRent] = useState(0);
@@ -60,11 +60,29 @@ const TripEntry = () => {
       ]);
 
       const uniqueLocations = new Set();
+      const uniqueWeights = new Set(['2 Ton', '5 Ton', '10 Ton']); // Default weights
+      
       routesRes.data.forEach((route) => {
         uniqueLocations.add(route.from_location);
         uniqueLocations.add(route.to_location);
       });
+
+      // Fetch all rate masters to get weight options
+      for (const route of routesRes.data) {
+        try {
+          const rateRes = await axios.get(`${API_URL}/rate-master/${route.id}`);
+          if (rateRes.data.slabs) {
+            rateRes.data.slabs.forEach(slab => {
+              if (slab.weight) uniqueWeights.add(slab.weight);
+            });
+          }
+        } catch (err) {
+          // Ignore errors for routes without rates
+        }
+      }
+
       setLocations(Array.from(uniqueLocations));
+      setWeights(Array.from(uniqueWeights));
       setVehicles(vehiclesRes.data.map((v) => v.vehicle_number));
     } catch (error) {
       toast.error('Failed to load master data');
@@ -241,8 +259,8 @@ const TripEntry = () => {
                   options={weights}
                   value={weight || ''}
                   onValueChange={(value) => setValue('weight', value)}
-                  placeholder="Select weight"
-                  allowCustom={false}
+                  placeholder="Select or type weight"
+                  allowCustom={true}
                 />
               </div>
 
