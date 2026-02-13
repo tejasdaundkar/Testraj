@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { Printer, Download, ArrowLeft } from 'lucide-react';
+import { Printer, Download, ArrowLeft, TruckIcon, Building2, Phone } from 'lucide-react';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
 
@@ -134,33 +134,64 @@ const InvoicePreview = () => {
           {/* Header (only on first page) */}
           {pageIndex === 0 && (
             <>
-              <div className="text-center mb-6 border-b-2 border-slate-900 pb-4">
-                <h1 className="font-heading font-black text-3xl text-slate-900 mb-2">
-                  {company.company_name}
-                </h1>
-                <p className="font-body text-slate-700">{company.company_address}</p>
-                <p className="font-body text-slate-700">Mobile: {company.mobile}</p>
-              </div>
-
-              <div className="mb-6">
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <p className="font-heading font-bold text-xl text-slate-900">
-                      Bill No: {invoice.bill_number}
-                    </p>
+              <div className="relative mb-8">
+                <div className="bg-gradient-to-r from-blue-700 to-blue-900 text-white py-6 px-8 rounded-lg shadow-lg">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center space-x-3">
+                      <div className="h-12 w-12 bg-white rounded-lg flex items-center justify-center">
+                        <TruckIcon className="h-7 w-7 text-blue-700" />
+                      </div>
+                      <div>
+                        <h1 className="font-heading font-black text-3xl tracking-tight">
+                          {company.company_name}
+                        </h1>
+                        <p className="font-body text-blue-100 text-sm">Professional Transport Solutions</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-md border border-white/30">
+                        <p className="text-xs text-blue-100 mb-1">INVOICE NO.</p>
+                        <p className="font-heading font-black text-2xl">{invoice.bill_number}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-sm pt-3 border-t border-white/30">
+                    <div className="flex items-center space-x-4">
+                      <span className="flex items-center">
+                        <Building2 className="h-4 w-4 mr-1.5" />
+                        {company.company_address}
+                      </span>
+                      <span className="flex items-center">
+                        <Phone className="h-4 w-4 mr-1.5" />
+                        {company.mobile}
+                      </span>
+                    </div>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4 font-body text-sm">
-                  <div>
-                    <p className="text-slate-600">Client:</p>
-                    <p className="font-semibold text-slate-900">{company.client_name}</p>
-                    <p className="text-slate-700">{company.client_address}</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-600">Period:</p>
-                    <p className="font-semibold text-slate-900">
-                      {invoice.from_date} to {invoice.to_date}
-                    </p>
+              </div>
+
+              <div className="mb-6 grid grid-cols-2 gap-4">
+                <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                  <p className="text-xs font-body font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                    Bill To
+                  </p>
+                  <p className="font-heading font-bold text-lg text-slate-900 mb-1">{company.client_name}</p>
+                  <p className="font-body text-sm text-slate-600 leading-relaxed">{company.client_address}</p>
+                </div>
+                <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                  <p className="text-xs font-body font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                    Billing Period
+                  </p>
+                  <div className="flex items-center space-x-2 mt-2">
+                    <div className="flex-1">
+                      <p className="text-xs text-slate-500">From</p>
+                      <p className="font-mono font-semibold text-slate-900">{invoice.from_date}</p>
+                    </div>
+                    <div className="text-slate-400">→</div>
+                    <div className="flex-1">
+                      <p className="text-xs text-slate-500">To</p>
+                      <p className="font-mono font-semibold text-slate-900">{invoice.to_date}</p>
+                    </div>
                   </div>
                 </div>
               </div>
