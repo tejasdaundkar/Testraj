@@ -407,6 +407,133 @@ async def get_next_bill_number():
     )
     return result["sequence_value"]
 
+def generate_invoice_pdf(invoice, company):
+    """Generate PDF invoice"""
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=15*mm, bottomMargin=15*mm)
+    story = []
+    styles = getSampleStyleSheet()
+    
+    # Custom styles
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=18,
+        textColor=colors.black,
+        spaceAfter=3*mm,
+        alignment=TA_CENTER,
+        fontName='Helvetica-Bold'
+    )
+    
+    header_style = ParagraphStyle(
+        'HeaderStyle',
+        parent=styles['Normal'],
+        fontSize=10,
+        alignment=TA_CENTER,
+        spaceAfter=2*mm
+    )
+    
+    # Company Header
+    story.append(Paragraph(company['company_name'], title_style))
+    story.append(Paragraph(company['company_address'], header_style))
+    story.append(Paragraph(f"Mobile: {company['mobile']}", header_style))
+    story.append(Spacer(1, 5*mm))
+    
+    # Bill Info
+    bill_data = [
+        [Paragraph(f"<b>TO, {company['client_name']}</b><br/>{company['client_address']}", styles['Normal']),
+         Paragraph(f"<b>No. {invoice['bill_number']}</b><br/>Date: {datetime.now().strftime('%d/%m/%Y')}", 
+                  ParagraphStyle('right', parent=styles['Normal'], alignment=TA_RIGHT))]
+    ]
+    bill_table = Table(bill_data, colWidths=[120*mm, 60*mm])
+    bill_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 1, colors.black),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 3*mm),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 3*mm),
+    ]))
+    story.append(bill_table)
+    story.append(Spacer(1, 5*mm))
+    
+    # Trips Table
+    regular_trips = invoice.get('regular_trips', [])
+    dispatch_trips = invoice.get('dispatch_trips', [])
+    all_trips = regular_trips + dispatch_trips
+    
+    # Table Header
+    table_data = [['Date', 'Description', 'Vehicle.No', 'Ch.No', 'Amount', 'Weight']]
+    
+    # Add trips
+    for trip in all_trips:
+        desc = f"{trip['from_location']} TO {trip['to_location']}"
+        table_data.append([
+            trip['date'],
+            desc,
+            trip['vehicle'],
+            trip.get('challan_number', ''),
+            f"₹{trip['final_rent']:.2f}",
+            trip['weight']
+        ])
+    
+    # Create table
+    col_widths = [20*mm, 60*mm, 25*mm, 20*mm, 25*mm, 20*mm]
+    trips_table = Table(table_data, colWidths=col_widths, repeatRows=1)
+    trips_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 1, colors.black),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('ALIGN', (4, 0), (4, -1), 'RIGHT'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 2*mm),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 2*mm),
+    ]))
+    story.append(trips_table)
+    story.append(Spacer(1, 5*mm))
+    
+    # Total
+    total_data = [[Paragraph('<b>TOTAL</b>', styles['Normal']), 
+                   Paragraph(f"<b>₹{invoice['total_amount']:.2f}</b>", 
+                            ParagraphStyle('bold_right', parent=styles['Normal'], alignment=TA_RIGHT, fontName='Helvetica-Bold'))]]
+    total_table = Table(total_data, colWidths=[150*mm, 30*mm])
+    total_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 1, colors.black),
+        ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+    ]))
+    story.append(total_table)
+    story.append(Spacer(1, 10*mm))
+    
+    # Footer
+    footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=8, alignment=TA_CENTER, textColor=colors.grey)
+    story.append(Paragraph('Software by BML Technology', footer_style))
+    
+    doc.build(story)
+    buffer.seek(0)
+    return buffer
+
+async def upload_to_s3(file_buffer, filename):
+    """Upload file to S3 bucket"""
+    if not s3_client or not S3_BUCKET:
+        logging.warning("S3 not configured, skipping upload")
+        return None
+    
+    try:
+        s3_client.upload_fileobj(
+            file_buffer,
+            S3_BUCKET,
+            filename,
+            ExtraArgs={'ContentType': 'application/pdf'}
+        )
+        s3_url = f"https://{S3_BUCKET}.s3.amazonaws.com/{filename}"
+        logging.info(f"Invoice uploaded to S3: {s3_url}")
+        return s3_url
+    except ClientError as e:
+        logging.error(f"Failed to upload to S3: {e}")
+        return None
+
 @api_router.post("/invoices/generate", response_model=InvoiceResponse)
 async def generate_invoice(request: InvoiceGenerateRequest, current_user: dict = Depends(get_current_user)):
     # Fetch regular trips
