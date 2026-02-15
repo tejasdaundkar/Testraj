@@ -421,9 +421,9 @@ async def get_next_bill_number():
     return result["sequence_value"]
 
 def generate_invoice_pdf(invoice, company):
-    """Generate PDF invoice with all required modifications"""
+    """Generate PDF invoice with natural pagination and repeated headers"""
     buffer = io.BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=15*mm, bottomMargin=15*mm)
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=12*mm, bottomMargin=12*mm, leftMargin=12*mm, rightMargin=12*mm)
     story = []
     styles = getSampleStyleSheet()
     
@@ -431,47 +431,45 @@ def generate_invoice_pdf(invoice, company):
         date_obj = datetime.fromisoformat(date_str.replace('Z', '+00:00')) if 'T' in date_str else datetime.strptime(date_str, '%Y-%m-%d')
         return date_obj.strftime('%d-%m-%Y')
     
-    # Custom styles
-    title_style = ParagraphStyle(
-        'CustomTitle',
-        parent=styles['Heading1'],
-        fontSize=16,
-        textColor=colors.black,
-        spaceAfter=2*mm,
-        alignment=TA_CENTER,
-        fontName='Helvetica-Bold'
-    )
+    # Create header function for repeated use
+    def create_header():
+        elements = []
+        # Company info
+        header_data = [[
+            Paragraph(f"<b>{company['company_name']}</b><br/><font size=8>{company['company_address']}</font>", 
+                     ParagraphStyle('center', alignment=TA_CENTER, fontSize=10)),
+            Paragraph(f"<font size=8>Mobile: {company['mobile']}</font>", 
+                     ParagraphStyle('right', alignment=TA_RIGHT, fontSize=8))
+        ]]
+        header_table = Table(header_data, colWidths=[140*mm, 40*mm])
+        header_table.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ]))
+        elements.append(header_table)
+        elements.append(Spacer(1, 2*mm))
+        
+        # Bill info
+        bill_data = [[
+            Paragraph(f"<b>TO, {company['client_name']}</b><br/><font size=8>{company['client_address']}</font>", 
+                     ParagraphStyle('left', fontSize=8)),
+            Paragraph(f"<b>No. {invoice['bill_number']}</b><br/><font size=8>Date: {datetime.now().strftime('%d-%m-%Y')}</font>", 
+                     ParagraphStyle('right', alignment=TA_RIGHT, fontSize=8))
+        ]]
+        bill_table = Table(bill_data, colWidths=[120*mm, 60*mm])
+        bill_table.setStyle(TableStyle([
+            ('BOX', (0, 0), (-1, -1), 1, colors.black),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 2*mm),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 2*mm),
+        ]))
+        elements.append(bill_table)
+        elements.append(Spacer(1, 2*mm))
+        return elements
     
-    header_style = ParagraphStyle(
-        'HeaderStyle',
-        parent=styles['Normal'],
-        fontSize=8,
-        alignment=TA_CENTER,
-        spaceAfter=1*mm
-    )
+    # Add header
+    story.extend(create_header())
     
-    # Company Header
-    story.append(Paragraph(company['company_name'], title_style))
-    story.append(Paragraph(company['company_address'], header_style))
-    story.append(Spacer(1, 3*mm))
-    
-    # Bill Info
-    bill_data = [
-        [Paragraph(f"<b>TO, {company['client_name']}</b><br/><font size=8>{company['client_address']}</font>", styles['Normal']),
-         Paragraph(f"Mobile: {company['mobile']}<br/><b>No. {invoice['bill_number']}</b><br/>Date: {datetime.now().strftime('%d-%m-%Y')}", 
-                  ParagraphStyle('right', parent=styles['Normal'], alignment=TA_RIGHT, fontSize=8))]
-    ]
-    bill_table = Table(bill_data, colWidths=[120*mm, 60*mm])
-    bill_table.setStyle(TableStyle([
-        ('BOX', (0, 0), (-1, -1), 1, colors.black),
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 2*mm),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 2*mm),
-    ]))
-    story.append(bill_table)
-    story.append(Spacer(1, 3*mm))
-    
-    # Trips Table with extra charges as separate rows
+    # Table data with trips, extras, and blank rows
     regular_trips = invoice.get('regular_trips', [])
     dispatch_trips = invoice.get('dispatch_trips', [])
     all_trips = regular_trips + dispatch_trips
@@ -479,7 +477,7 @@ def generate_invoice_pdf(invoice, company):
     # Table Header
     table_data = [['Date', 'Description', 'Vehicle.No', 'Ch.No', 'Amount', 'Weight']]
     
-    # Add trips with extras as separate rows and blank row after each block
+    # Add trips with extras and blank rows
     for trip in all_trips:
         desc = f"{trip['from_location']} TO {trip['to_location']}"
         table_data.append([
@@ -491,7 +489,7 @@ def generate_invoice_pdf(invoice, company):
             trip['weight']
         ])
         
-        # Add extra charges as separate rows
+        # Add extra charges
         if trip.get('extra_charges'):
             for extra in trip['extra_charges']:
                 table_data.append([
@@ -516,8 +514,8 @@ def generate_invoice_pdf(invoice, company):
     trips_table.setStyle(TableStyle([
         ('BOX', (0, 0), (-1, -1), 1, colors.black),
         ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E2E8F0')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
         ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
         ('ALIGN', (4, 0), (4, -1), 'RIGHT'),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
@@ -525,11 +523,14 @@ def generate_invoice_pdf(invoice, company):
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('LEFTPADDING', (0, 0), (-1, -1), 1.5*mm),
         ('RIGHTPADDING', (0, 0), (-1, -1), 1.5*mm),
+        ('TOPPADDING', (0, 0), (-1, -1), 1*mm),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1*mm),
         # Bold total row
         ('FONTNAME', (3, -1), (4, -1), 'Helvetica-Bold'),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#E2E8F0')),
     ]))
     story.append(trips_table)
-    story.append(Spacer(1, 5*mm))
+    story.append(Spacer(1, 3*mm))
     
     # Footer
     footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=8, alignment=TA_RIGHT)
