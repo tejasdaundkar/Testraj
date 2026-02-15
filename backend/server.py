@@ -570,8 +570,18 @@ async def generate_invoice(request: InvoiceGenerateRequest, current_user: dict =
         "total_amount": total_amount,
         "regular_trips": regular_trips,
         "dispatch_trips": dispatch_trips,
-        "created_at": datetime.now(timezone.utc).isoformat()
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "s3_url": None
     }
+    
+    # Generate PDF and upload to S3
+    company = await db.company_settings.find_one({}, {"_id": 0})
+    if company:
+        pdf_buffer = generate_invoice_pdf(invoice, company)
+        filename = f"invoices/invoice_{bill_number}_{datetime.now().strftime('%Y%m%d')}.pdf"
+        s3_url = await upload_to_s3(pdf_buffer, filename)
+        if s3_url:
+            invoice["s3_url"] = s3_url
     
     await db.invoices.insert_one(invoice)
     
