@@ -409,19 +409,23 @@ async def get_next_bill_number():
     return result["sequence_value"]
 
 def generate_invoice_pdf(invoice, company):
-    """Generate PDF invoice"""
+    """Generate PDF invoice with all required modifications"""
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=15*mm, bottomMargin=15*mm)
     story = []
     styles = getSampleStyleSheet()
     
+    def format_date(date_str):
+        date_obj = datetime.fromisoformat(date_str.replace('Z', '+00:00')) if 'T' in date_str else datetime.strptime(date_str, '%Y-%m-%d')
+        return date_obj.strftime('%d-%m-%Y')
+    
     # Custom styles
     title_style = ParagraphStyle(
         'CustomTitle',
         parent=styles['Heading1'],
-        fontSize=18,
+        fontSize=16,
         textColor=colors.black,
-        spaceAfter=3*mm,
+        spaceAfter=2*mm,
         alignment=TA_CENTER,
         fontName='Helvetica-Bold'
     )
@@ -429,34 +433,33 @@ def generate_invoice_pdf(invoice, company):
     header_style = ParagraphStyle(
         'HeaderStyle',
         parent=styles['Normal'],
-        fontSize=10,
+        fontSize=8,
         alignment=TA_CENTER,
-        spaceAfter=2*mm
+        spaceAfter=1*mm
     )
     
     # Company Header
     story.append(Paragraph(company['company_name'], title_style))
     story.append(Paragraph(company['company_address'], header_style))
-    story.append(Paragraph(f"Mobile: {company['mobile']}", header_style))
-    story.append(Spacer(1, 5*mm))
+    story.append(Spacer(1, 3*mm))
     
     # Bill Info
     bill_data = [
-        [Paragraph(f"<b>TO, {company['client_name']}</b><br/>{company['client_address']}", styles['Normal']),
-         Paragraph(f"<b>No. {invoice['bill_number']}</b><br/>Date: {datetime.now().strftime('%d/%m/%Y')}", 
-                  ParagraphStyle('right', parent=styles['Normal'], alignment=TA_RIGHT))]
+        [Paragraph(f"<b>TO, {company['client_name']}</b><br/><font size=8>{company['client_address']}</font>", styles['Normal']),
+         Paragraph(f"Mobile: {company['mobile']}<br/><b>No. {invoice['bill_number']}</b><br/>Date: {datetime.now().strftime('%d-%m-%Y')}", 
+                  ParagraphStyle('right', parent=styles['Normal'], alignment=TA_RIGHT, fontSize=8))]
     ]
     bill_table = Table(bill_data, colWidths=[120*mm, 60*mm])
     bill_table.setStyle(TableStyle([
         ('BOX', (0, 0), (-1, -1), 1, colors.black),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 3*mm),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 3*mm),
+        ('LEFTPADDING', (0, 0), (-1, -1), 2*mm),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 2*mm),
     ]))
     story.append(bill_table)
-    story.append(Spacer(1, 5*mm))
+    story.append(Spacer(1, 3*mm))
     
-    # Trips Table
+    # Trips Table with extra charges as separate rows
     regular_trips = invoice.get('regular_trips', [])
     dispatch_trips = invoice.get('dispatch_trips', [])
     all_trips = regular_trips + dispatch_trips
@@ -464,20 +467,36 @@ def generate_invoice_pdf(invoice, company):
     # Table Header
     table_data = [['Date', 'Description', 'Vehicle.No', 'Ch.No', 'Amount', 'Weight']]
     
-    # Add trips
+    # Add trips with extras as separate rows
     for trip in all_trips:
-        desc = f"{trip['from_location']} TO {trip['to_location']}"
+        desc = f"{trip['from_location']} → {trip['to_location']}"
         table_data.append([
-            trip['date'],
+            format_date(trip['date']),
             desc,
             trip['vehicle'],
             trip.get('challan_number', ''),
-            f"₹{trip['final_rent']:.2f}",
+            str(int(trip['base_rent'])),
             trip['weight']
         ])
+        
+        # Add extra charges as separate rows
+        if trip.get('extra_charges'):
+            for extra in trip['extra_charges']:
+                table_data.append([
+                    '',
+                    extra['description'],
+                    '',
+                    '',
+                    str(int(extra['amount'])),
+                    ''
+                ])
+    
+    # Add total row
+    total = sum(t['final_rent'] for t in all_trips)
+    table_data.append(['', '', '', 'TOTAL', str(int(total)), ''])
     
     # Create table
-    col_widths = [20*mm, 60*mm, 25*mm, 20*mm, 25*mm, 20*mm]
+    col_widths = [18*mm, 60*mm, 25*mm, 18*mm, 22*mm, 17*mm]
     trips_table = Table(table_data, colWidths=col_widths, repeatRows=1)
     trips_table.setStyle(TableStyle([
         ('BOX', (0, 0), (-1, -1), 1, colors.black),
@@ -487,29 +506,19 @@ def generate_invoice_pdf(invoice, company):
         ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
         ('ALIGN', (4, 0), (4, -1), 'RIGHT'),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 2*mm),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 2*mm),
+        ('LEFTPADDING', (0, 0), (-1, -1), 1.5*mm),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 1.5*mm),
+        # Bold total row
+        ('FONTNAME', (3, -1), (4, -1), 'Helvetica-Bold'),
     ]))
     story.append(trips_table)
     story.append(Spacer(1, 5*mm))
     
-    # Total
-    total_data = [[Paragraph('<b>TOTAL</b>', styles['Normal']), 
-                   Paragraph(f"<b>₹{invoice['total_amount']:.2f}</b>", 
-                            ParagraphStyle('bold_right', parent=styles['Normal'], alignment=TA_RIGHT, fontName='Helvetica-Bold'))]]
-    total_table = Table(total_data, colWidths=[150*mm, 30*mm])
-    total_table.setStyle(TableStyle([
-        ('BOX', (0, 0), (-1, -1), 1, colors.black),
-        ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
-    ]))
-    story.append(total_table)
-    story.append(Spacer(1, 10*mm))
-    
     # Footer
-    footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=8, alignment=TA_CENTER, textColor=colors.grey)
-    story.append(Paragraph('Software by BML Technology', footer_style))
+    footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=8, alignment=TA_RIGHT)
+    story.append(Paragraph(f'For<br/><b>{company["company_name"]}</b>', footer_style))
     
     doc.build(story)
     buffer.seek(0)
