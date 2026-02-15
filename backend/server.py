@@ -376,8 +376,20 @@ async def delete_vehicle(vehicle_id: str, current_user: dict = Depends(get_admin
 # ============ TRIPS ============
 
 @api_router.get("/trips", response_model=List[TripResponse])
-async def get_trips(current_user: dict = Depends(get_current_user)):
-    trips = await db.trips.find({}, {"_id": 0}).sort("date", -1).to_list(1000)
+async def get_trips(
+    from_date: str = None,
+    to_date: str = None,
+    category: str = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get trips with optional filters"""
+    query = {}
+    if from_date and to_date:
+        query["date"] = {"$gte": from_date, "$lte": to_date}
+    if category:
+        query["category"] = category
+    
+    trips = await db.trips.find(query, {"_id": 0}).sort("date", -1 if not from_date else 1).to_list(1000)
     return trips
 
 @api_router.post("/trips", response_model=TripResponse)
