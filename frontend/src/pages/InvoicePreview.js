@@ -134,6 +134,14 @@ const InvoicePreview = () => {
           Print
         </Button>
         <Button
+          onClick={handleDownloadPDF}
+          data-testid="download-pdf-button"
+          className="bg-green-700 hover:bg-green-800 font-body font-medium"
+        >
+          <Download className="h-4 w-4 mr-2" />
+          Download PDF
+        </Button>
+        <Button
           onClick={handleDownloadExcel}
           data-testid="download-excel-button"
           variant="outline"
@@ -142,6 +150,16 @@ const InvoicePreview = () => {
           <Download className="h-4 w-4 mr-2" />
           Download Excel
         </Button>
+        {invoice?.s3_url && (
+          <a
+            href={invoice.s3_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-blue-600 hover:underline font-body"
+          >
+            View on S3
+          </a>
+        )}
       </div>
 
       {/* Regular Pages */}
