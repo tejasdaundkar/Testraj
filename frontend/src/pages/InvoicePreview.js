@@ -92,12 +92,12 @@ const InvoicePreview = () => {
     );
   }
 
-  // Calculate pagination with extra charges as separate rows
+  // Calculate pagination with extra charges as separate rows and blank rows after each trip block
   const regularTrips = invoice.regular_trips || [];
   const dispatchTrips = invoice.dispatch_trips || [];
   const ROWS_PER_PAGE = 15;
 
-  // Flatten trips with extra charges as separate rows
+  // Flatten trips with extra charges and blank row after each trip block
   const flattenTripsWithExtras = (trips) => {
     const flattened = [];
     trips.forEach(trip => {
@@ -107,6 +107,8 @@ const InvoicePreview = () => {
           flattened.push({ type: 'extra', data: extra, parentTrip: trip });
         });
       }
+      // Add blank row after each trip block
+      flattened.push({ type: 'blank' });
     });
     return flattened;
   };
