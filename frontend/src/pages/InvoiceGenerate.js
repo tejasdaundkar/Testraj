@@ -26,9 +26,46 @@ const InvoiceGenerate = () => {
   const onSubmit = async (data) => {
     setLoading(true);
     try {
-      const response = await axios.post(`${API_URL}/invoices/generate`, data);
-      toast.success(`Invoice #${response.data.bill_number} generated successfully`);
-      navigate(`/invoices/${response.data.bill_number}/preview`);
+      const [companyRes, nextBillRes] = await Promise.all([
+        axios.get(`${API_URL}/company-settings`),
+        axios.get(`${API_URL}/invoices/next-bill-number`),
+      ]);
+
+      // Fetch regular trips
+      const regularTripsRes = await axios.get(`${API_URL}/trips?from_date=${data.from_date}&to_date=${data.to_date}&category=Regular`);
+      
+      // Fetch dispatch trips
+      const dispatchTripsRes = await axios.get(`${API_URL}/trips?from_date=${data.from_date}&to_date=${data.to_date}&category=Dispatch`);
+      
+      let regularTrips = [];
+      let dispatchTrips = [];
+      
+      if (data.category === 'Regular') {
+        regularTrips = regularTripsRes.data || [];
+        dispatchTrips = dispatchTripsRes.data || [];
+      } else {
+        regularTrips = await axios.get(`${API_URL}/trips?from_date=${data.from_date}&to_date=${data.to_date}&category=Local`).then(res => res.data || []);
+      }
+
+      if (regularTrips.length === 0 && dispatchTrips.length === 0) {
+        toast.error('No trips found for the selected date range');
+        setLoading(false);
+        return;
+      }
+
+      const total = [...regularTrips, ...dispatchTrips].reduce((sum, t) => sum + t.final_rent, 0);
+
+      const draftInvoice = {
+        bill_number: nextBillRes.data.next_bill_number,
+        category: data.category,
+        from_date: data.from_date,
+        to_date: data.to_date,
+        total_amount: total,
+        regular_trips: regularTrips,
+        dispatch_trips: dispatchTrips,
+      };
+
+      navigate('/invoices/preview/edit', { state: { draftInvoice, company: companyRes.data } });
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to generate invoice');
       console.error(error);
