@@ -366,72 +366,97 @@ const InvoicePreview = () => {
           )}
 
           {/* Table */}
-          <table className="w-full border-collapse border border-slate-900 mb-6">
+          <table className="w-full border-collapse border border-slate-900 mb-4">
             <thead>
               <tr className="bg-slate-100">
-                <th className="border border-slate-900 p-2 font-heading font-bold text-sm text-left">
+                <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
                   Date
                 </th>
-                <th className="border border-slate-900 p-2 font-heading font-bold text-sm text-left">
+                <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
                   Description
                 </th>
-                <th className="border border-slate-900 p-2 font-heading font-bold text-sm text-left">
+                <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
                   Vehicle No
                 </th>
-                <th className="border border-slate-900 p-2 font-heading font-bold text-sm text-left">
+                <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
                   Ch. No
                 </th>
-                <th className="border border-slate-900 p-2 font-heading font-bold text-sm text-right">
+                <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-right">
                   Amount
                 </th>
-                <th className="border border-slate-900 p-2 font-heading font-bold text-sm text-left">
+                <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
                   Weight
                 </th>
               </tr>
             </thead>
             <tbody>
-              {pageTrips.map((trip, idx) => (
-                <tr key={idx}>
-                  <td className="border border-slate-900 p-2 font-mono text-xs text-slate-700">
-                    {trip.date}
-                  </td>
-                  <td className="border border-slate-900 p-2 font-body text-xs text-slate-700">
-                    {trip.from_location} → {trip.to_location} ({trip.trip_type})
-                  </td>
-                  <td className="border border-slate-900 p-2 font-mono text-xs text-slate-700">
-                    {trip.vehicle}
-                  </td>
-                  <td className="border border-slate-900 p-2 font-mono text-xs text-slate-700">
-                    {trip.challan_number || ''}
-                  </td>
-                  <td className="border border-slate-900 p-2 font-mono text-xs text-slate-700 text-right">
-                    {trip.final_rent.toFixed(2)}
-                  </td>
-                  <td className="border border-slate-900 p-2 font-body text-xs text-slate-700">
-                    {trip.weight}
-                  </td>
-                </tr>
-              ))}
+              {pageTrips.map((row, idx) => {
+                if (row.type === 'trip') {
+                  const trip = row.data;
+                  return (
+                    <tr key={`trip-${idx}`}>
+                      <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700">
+                        {formatDate(trip.date)}
+                      </td>
+                      <td className="border border-slate-900 p-1 font-body text-xs text-slate-700">
+                        {trip.from_location} → {trip.to_location}
+                      </td>
+                      <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700">
+                        {trip.vehicle}
+                      </td>
+                      <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700" style={{whiteSpace: 'pre-wrap', wordBreak: 'break-word'}}>
+                        {trip.challan_number || ''}
+                      </td>
+                      <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700 text-right">
+                        {formatAmount(trip.base_rent)}
+                      </td>
+                      <td className="border border-slate-900 p-1 font-body text-xs text-slate-700">
+                        {trip.weight}
+                      </td>
+                    </tr>
+                  );
+                } else {
+                  // Extra charge row
+                  const extra = row.data;
+                  return (
+                    <tr key={`extra-${idx}`}>
+                      <td className="border border-slate-900 p-1"></td>
+                      <td className="border border-slate-900 p-1 font-body text-xs text-slate-700 italic">
+                        {extra.description}
+                      </td>
+                      <td className="border border-slate-900 p-1"></td>
+                      <td className="border border-slate-900 p-1"></td>
+                      <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700 text-right">
+                        {formatAmount(extra.amount)}
+                      </td>
+                      <td className="border border-slate-900 p-1"></td>
+                    </tr>
+                  );
+                }
+              })}
               {/* Fill empty rows */}
               {Array.from({ length: ROWS_PER_PAGE - pageTrips.length }).map((_, idx) => (
                 <tr key={`empty-${idx}`}>
-                  <td className="border border-slate-900 p-2 h-8">&nbsp;</td>
-                  <td className="border border-slate-900 p-2">&nbsp;</td>
-                  <td className="border border-slate-900 p-2">&nbsp;</td>
-                  <td className="border border-slate-900 p-2">&nbsp;</td>
-                  <td className="border border-slate-900 p-2">&nbsp;</td>
-                  <td className="border border-slate-900 p-2">&nbsp;</td>
+                  <td className="border border-slate-900 p-1 h-6">&nbsp;</td>
+                  <td className="border border-slate-900 p-1">&nbsp;</td>
+                  <td className="border border-slate-900 p-1">&nbsp;</td>
+                  <td className="border border-slate-900 p-1">&nbsp;</td>
+                  <td className="border border-slate-900 p-1">&nbsp;</td>
+                  <td className="border border-slate-900 p-1">&nbsp;</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
           {/* Footer */}
-          <div className="flex justify-between items-center text-sm font-body text-slate-600">
+          <div className="flex justify-between items-center text-xs font-body text-slate-600 mb-2">
             <p>
               Page {regularPages.length + pageIndex + 1} of {totalPages}
             </p>
-            <p className="text-xs italic">Software by BML Technology</p>
+            <div className="text-right">
+              <p>For</p>
+              <p className="font-semibold">{company.company_name}</p>
+            </div>
           </div>
         </div>
       ))}
