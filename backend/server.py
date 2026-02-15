@@ -736,6 +736,24 @@ async def export_invoice_excel(bill_number: int, current_user: dict = Depends(ge
         headers={"Content-Disposition": f"attachment; filename=invoice_{bill_number}.xlsx"}
     )
 
+@api_router.get("/invoices/{bill_number}/pdf")
+async def download_invoice_pdf(bill_number: int, current_user: dict = Depends(get_current_user)):
+    invoice = await db.invoices.find_one({"bill_number": bill_number}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    company = await db.company_settings.find_one({}, {"_id": 0})
+    if not company:
+        raise HTTPException(status_code=400, detail="Company settings not configured")
+    
+    pdf_buffer = generate_invoice_pdf(invoice, company)
+    
+    return StreamingResponse(
+        pdf_buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=invoice_{bill_number}.pdf"}
+    )
+
 # ============ USERS MANAGEMENT (ADMIN ONLY) ============
 
 @api_router.get("/users", response_model=List[UserResponse])
