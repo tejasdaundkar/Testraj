@@ -241,70 +241,29 @@ const InvoicePreview = () => {
           {/* Dispatch Header (only on first dispatch page) */}
           {pageIndex === 0 && (
             <>
-              <div className="relative mb-8">
-                <div className="bg-gradient-to-r from-purple-700 to-purple-900 text-white py-6 px-8 rounded-lg shadow-lg">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center space-x-3">
-                      <div className="h-12 w-12 bg-white rounded-lg flex items-center justify-center">
-                        <TruckIcon className="h-7 w-7 text-purple-700" />
-                      </div>
-                      <div>
-                        <h1 className="font-heading font-black text-3xl tracking-tight">
-                          {company.company_name}
-                        </h1>
-                        <p className="font-body text-purple-100 text-sm">Professional Transport Solutions</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-md border border-white/30">
-                        <p className="text-xs text-purple-100 mb-1">INVOICE NO.</p>
-                        <p className="font-heading font-black text-2xl">{invoice.bill_number}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between text-sm pt-3 border-t border-white/30">
-                    <div className="flex items-center space-x-4">
-                      <span className="flex items-center">
-                        <Building2 className="h-4 w-4 mr-1.5" />
-                        {company.company_address}
-                      </span>
-                      <span className="flex items-center">
-                        <Phone className="h-4 w-4 mr-1.5" />
-                        {company.mobile}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-4 bg-purple-50 border-l-4 border-purple-700 p-3">
-                  <p className="font-heading font-bold text-lg text-purple-900">
-                    Dispatch Trips Section
-                  </p>
-                </div>
+              <div className="text-center mb-6 pb-4 border-b-2 border-slate-900">
+                <h1 className="font-heading font-black text-3xl text-slate-900 mb-1">
+                  {company.company_name}
+                </h1>
+                <p className="font-body text-sm text-slate-700">{company.company_address}</p>
+                <p className="font-body text-sm text-slate-700">Mobile: {company.mobile}</p>
               </div>
 
-              <div className="mb-6 grid grid-cols-2 gap-4">
-                <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                  <p className="text-xs font-body font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                    Bill To
+              <div className="mb-4 flex justify-between items-start border border-slate-900 p-3">
+                <div className="flex-1">
+                  <p className="font-body text-sm mb-1">
+                    <span className="font-semibold">TO, {company.client_name}</span>
                   </p>
-                  <p className="font-heading font-bold text-lg text-slate-900 mb-1">{company.client_name}</p>
-                  <p className="font-body text-sm text-slate-600 leading-relaxed">{company.client_address}</p>
+                  <p className="font-body text-xs text-slate-700">{company.client_address}</p>
+                  <p className="font-body text-xs text-purple-700 font-semibold mt-2">DISPATCH TRIPS</p>
                 </div>
-                <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                  <p className="text-xs font-body font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                    Billing Period
+                <div className="text-right border-l-2 border-slate-900 pl-4">
+                  <p className="font-body text-sm mb-1">
+                    <span className="font-semibold">No. {invoice.bill_number}</span>
                   </p>
-                  <div className="flex items-center space-x-2 mt-2">
-                    <div className="flex-1">
-                      <p className="text-xs text-slate-500">From</p>
-                      <p className="font-mono font-semibold text-slate-900">{invoice.from_date}</p>
-                    </div>
-                    <div className="text-slate-400">→</div>
-                    <div className="flex-1">
-                      <p className="text-xs text-slate-500">To</p>
-                      <p className="font-mono font-semibold text-slate-900">{invoice.to_date}</p>
-                    </div>
-                  </div>
+                  <p className="font-body text-xs text-slate-700">
+                    Date: {new Date().toLocaleDateString('en-GB')}
+                  </p>
                 </div>
               </div>
             </>
