@@ -163,6 +163,7 @@ class InvoiceResponse(BaseModel):
     regular_trips: List[TripResponse]
     dispatch_trips: List[TripResponse]
     created_at: str
+    s3_url: Optional[str] = None
 
 class RateCalculateRequest(BaseModel):
     from_location: str
