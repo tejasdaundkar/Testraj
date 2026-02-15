@@ -467,9 +467,9 @@ def generate_invoice_pdf(invoice, company):
     # Table Header
     table_data = [['Date', 'Description', 'Vehicle.No', 'Ch.No', 'Amount', 'Weight']]
     
-    # Add trips with extras as separate rows
+    # Add trips with extras as separate rows and blank row after each block
     for trip in all_trips:
-        desc = f"{trip['from_location']} → {trip['to_location']}"
+        desc = f"{trip['from_location']} TO {trip['to_location']}"
         table_data.append([
             format_date(trip['date']),
             desc,
@@ -490,6 +490,9 @@ def generate_invoice_pdf(invoice, company):
                     str(int(extra['amount'])),
                     ''
                 ])
+        
+        # Add blank row after each trip block
+        table_data.append(['', '', '', '', '', ''])
     
     # Add total row
     total = sum(t['final_rent'] for t in all_trips)
