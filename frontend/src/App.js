@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard';
 import TripEntry from './pages/TripEntry';
 import TripList from './pages/TripList';
 import InvoiceGenerate from './pages/InvoiceGenerate';
+import InvoiceEditablePreview from './pages/InvoiceEditablePreview';
 import InvoicePreview from './pages/InvoicePreview';
 import InvoiceList from './pages/InvoiceList';
 import VehicleMaster from './pages/VehicleMaster';
