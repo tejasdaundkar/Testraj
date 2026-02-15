@@ -92,10 +92,9 @@ const InvoicePreview = () => {
     );
   }
 
-  // Calculate pagination with extra charges as separate rows and blank rows after each trip block
+  // Natural pagination based on A4 height, not fixed row count
   const regularTrips = invoice.regular_trips || [];
   const dispatchTrips = invoice.dispatch_trips || [];
-  const ROWS_PER_PAGE = 15;
 
   // Flatten trips with extra charges and blank row after each trip block
   const flattenTripsWithExtras = (trips) => {
@@ -116,21 +115,6 @@ const InvoicePreview = () => {
   const regularFlattened = flattenTripsWithExtras(regularTrips);
   const dispatchFlattened = flattenTripsWithExtras(dispatchTrips);
 
-  // Group into pages
-  const regularPages = [];
-  for (let i = 0; i < regularFlattened.length; i += ROWS_PER_PAGE) {
-    regularPages.push(regularFlattened.slice(i, i + ROWS_PER_PAGE));
-  }
-
-  // Dispatch must start on a new page
-  const dispatchPages = [];
-  if (dispatchFlattened.length > 0) {
-    for (let i = 0; i < dispatchFlattened.length; i += ROWS_PER_PAGE) {
-      dispatchPages.push(dispatchFlattened.slice(i, i + ROWS_PER_PAGE));
-    }
-  }
-
-  const totalPages = regularPages.length + dispatchPages.length;
   const allTrips = regularTrips.concat(dispatchTrips);
   const grandTotal = allTrips.reduce((sum, trip) => sum + trip.final_rent, 0);
 
@@ -143,6 +127,121 @@ const InvoicePreview = () => {
   };
 
   const formatAmount = (amount) => Math.round(amount).toString();
+
+  // Render header component
+  const renderHeader = (pageNum, totalPages) => (
+    <div className="relative border-2 border-slate-900 p-3 mb-3">
+      <div className="absolute top-2 right-2 text-xs text-slate-700">
+        Mobile: {company.mobile}
+      </div>
+      <div className="text-center mb-3">
+        <h1 className="font-heading font-black text-xl text-slate-900">
+          {company.company_name}
+        </h1>
+        <p className="font-body text-xs text-slate-700">{company.company_address}</p>
+      </div>
+
+      <div className="flex justify-between items-start border-t border-slate-900 pt-2">
+        <div className="flex-1 border border-slate-900 p-2 mr-2">
+          <p className="font-body text-xs mb-1">
+            <span className="font-semibold">TO, {company.client_name}</span>
+          </p>
+          <p className="font-body text-xs text-slate-700">{company.client_address}</p>
+        </div>
+        <div className="border border-slate-900 p-2" style={{minWidth: '100px'}}>
+          <p className="font-body text-xs mb-1">
+            <span className="font-semibold">No. {invoice.bill_number}</span>
+          </p>
+          <p className="font-body text-xs text-slate-700">
+            Date: {formatDate(new Date().toISOString())}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+
+  // Render table header
+  const renderTableHeader = () => (
+    <thead>
+      <tr className="bg-slate-200">
+        <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
+          Date
+        </th>
+        <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
+          Description
+        </th>
+        <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
+          Vehicle No
+        </th>
+        <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left" style={{width: '90px'}}>
+          Ch. No
+        </th>
+        <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-right">
+          Amount
+        </th>
+        <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
+          Weight
+        </th>
+      </tr>
+    </thead>
+  );
+
+  // Render row
+  const renderRow = (row, idx) => {
+    if (row.type === 'trip') {
+      const trip = row.data;
+      return (
+        <tr key={`trip-${idx}`}>
+          <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700" style={{height: '20px'}}>
+            {formatDate(trip.date)}
+          </td>
+          <td className="border border-slate-900 p-1 font-body text-xs text-slate-700">
+            {trip.from_location} TO {trip.to_location}
+          </td>
+          <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700">
+            {trip.vehicle}
+          </td>
+          <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700" style={{width: '90px', whiteSpace: 'pre-wrap', wordBreak: 'break-word'}}>
+            {trip.challan_number || ''}
+          </td>
+          <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700 text-right">
+            {formatAmount(trip.base_rent)}
+          </td>
+          <td className="border border-slate-900 p-1 font-body text-xs text-slate-700">
+            {trip.weight}
+          </td>
+        </tr>
+      );
+    } else if (row.type === 'extra') {
+      const extra = row.data;
+      return (
+        <tr key={`extra-${idx}`}>
+          <td className="border border-slate-900 p-1" style={{height: '20px'}}></td>
+          <td className="border border-slate-900 p-1 font-body text-xs text-slate-700 italic">
+            {extra.description}
+          </td>
+          <td className="border border-slate-900 p-1"></td>
+          <td className="border border-slate-900 p-1"></td>
+          <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700 text-right">
+            {formatAmount(extra.amount)}
+          </td>
+          <td className="border border-slate-900 p-1"></td>
+        </tr>
+      );
+    } else {
+      // Blank row
+      return (
+        <tr key={`blank-${idx}`}>
+          <td className="border border-slate-900 p-1" style={{height: '20px'}}>&nbsp;</td>
+          <td className="border border-slate-900 p-1">&nbsp;</td>
+          <td className="border border-slate-900 p-1">&nbsp;</td>
+          <td className="border border-slate-900 p-1">&nbsp;</td>
+          <td className="border border-slate-900 p-1">&nbsp;</td>
+          <td className="border border-slate-900 p-1">&nbsp;</td>
+        </tr>
+      );
+    }
+  };
 
   return (
     <div data-testid="invoice-preview-page">
