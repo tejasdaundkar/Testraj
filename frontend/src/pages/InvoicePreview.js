@@ -92,26 +92,55 @@ const InvoicePreview = () => {
     );
   }
 
-  // Calculate pagination
+  // Calculate pagination with extra charges as separate rows
   const regularTrips = invoice.regular_trips || [];
   const dispatchTrips = invoice.dispatch_trips || [];
   const ROWS_PER_PAGE = 15;
 
-  // Group trips into pages
+  // Flatten trips with extra charges as separate rows
+  const flattenTripsWithExtras = (trips) => {
+    const flattened = [];
+    trips.forEach(trip => {
+      flattened.push({ type: 'trip', data: trip });
+      if (trip.extra_charges && trip.extra_charges.length > 0) {
+        trip.extra_charges.forEach(extra => {
+          flattened.push({ type: 'extra', data: extra, parentTrip: trip });
+        });
+      }
+    });
+    return flattened;
+  };
+
+  const regularFlattened = flattenTripsWithExtras(regularTrips);
+  const dispatchFlattened = flattenTripsWithExtras(dispatchTrips);
+
+  // Group into pages
   const regularPages = [];
-  for (let i = 0; i < regularTrips.length; i += ROWS_PER_PAGE) {
-    regularPages.push(regularTrips.slice(i, i + ROWS_PER_PAGE));
+  for (let i = 0; i < regularFlattened.length; i += ROWS_PER_PAGE) {
+    regularPages.push(regularFlattened.slice(i, i + ROWS_PER_PAGE));
   }
 
   // Dispatch must start on a new page
   const dispatchPages = [];
-  if (dispatchTrips.length > 0) {
-    for (let i = 0; i < dispatchTrips.length; i += ROWS_PER_PAGE) {
-      dispatchPages.push(dispatchTrips.slice(i, i + ROWS_PER_PAGE));
+  if (dispatchFlattened.length > 0) {
+    for (let i = 0; i < dispatchFlattened.length; i += ROWS_PER_PAGE) {
+      dispatchPages.push(dispatchFlattened.slice(i, i + ROWS_PER_PAGE));
     }
   }
 
   const totalPages = regularPages.length + dispatchPages.length;
+  const allTrips = regularTrips.concat(dispatchTrips);
+  const grandTotal = allTrips.reduce((sum, trip) => sum + trip.final_rent, 0);
+
+  const formatDate = (dateStr) => {
+    const date = new Date(dateStr);
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}-${month}-${year}`;
+  };
+
+  const formatAmount = (amount) => Math.round(amount).toString();
 
   return (
     <div data-testid="invoice-preview-page">
