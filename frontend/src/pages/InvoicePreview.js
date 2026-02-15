@@ -489,16 +489,16 @@ const InvoicePreview = () => {
 
       {/* Grand Total Page */}
       <div className="bg-white shadow-lg mx-auto max-w-[210mm] p-[15mm] print:shadow-none print:p-0 print:m-0">
-        <table className="w-full border-collapse border border-slate-900">
+        <table className="w-full border-collapse border-2 border-slate-900">
           <tbody>
             <tr>
-              <td colSpan="4" className="border border-slate-900 p-2 font-heading font-bold text-sm text-right">
+              <td colSpan="4" className="border border-slate-900 p-2 font-heading font-bold text-sm text-right bg-slate-200">
                 TOTAL
               </td>
-              <td className="border border-slate-900 p-2 font-mono text-sm font-bold text-right">
+              <td className="border border-slate-900 p-2 font-mono text-sm font-bold text-right bg-slate-200">
                 {formatAmount(grandTotal)}
               </td>
-              <td className="border border-slate-900 p-2"></td>
+              <td className="border border-slate-900 p-2 bg-slate-200"></td>
             </tr>
           </tbody>
         </table>
