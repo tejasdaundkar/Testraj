@@ -547,7 +547,61 @@ async def upload_to_s3(file_buffer, filename):
         logging.error(f"Failed to upload to S3: {e}")
         return None
 
-@api_router.post("/invoices/generate", response_model=InvoiceResponse)
+@api_router.get("/invoices/next-bill-number")
+async def get_next_bill_number_preview(current_user: dict = Depends(get_current_user)):
+    """Get next bill number without incrementing counter"""
+    counter = await db.counters.find_one({"_id": "bill_number"})
+    next_number = (counter.get("sequence_value", 0) + 1) if counter else 1
+    return {"next_bill_number": next_number}
+
+@api_router.get("/trips")
+async def get_trips_filtered(
+    from_date: str = None,
+    to_date: str = None,
+    category: str = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get trips with optional filters"""
+    query = {}
+    if from_date and to_date:
+        query["date"] = {"$gte": from_date, "$lte": to_date}
+    if category:
+        query["category"] = category
+    
+    trips = await db.trips.find(query, {"_id": 0}).sort("date", 1).to_list(1000)
+    return trips
+
+@api_router.post("/invoices/save-manual")
+async def save_manual_invoice(invoice_data: dict, current_user: dict = Depends(get_current_user)):
+    """Save invoice with manual bill number"""
+    bill_number = invoice_data.get("bill_number")
+    
+    # Check if bill number already exists
+    existing = await db.invoices.find_one({"bill_number": bill_number})
+    if existing:
+        raise HTTPException(status_code=400, detail="Bill number already exists")
+    
+    # Update counter if manual number is higher
+    counter = await db.counters.find_one({"_id": "bill_number"})
+    if counter and bill_number > counter.get("sequence_value", 0):
+        await db.counters.update_one(
+            {"_id": "bill_number"},
+            {"$set": {"sequence_value": bill_number}}
+        )
+    
+    # Generate PDF and upload to S3
+    company = await db.company_settings.find_one({}, {"_id": 0})
+    if company:
+        pdf_buffer = generate_invoice_pdf(invoice_data, company)
+        filename = f"invoices/invoice_{bill_number}_{datetime.now().strftime('%Y%m%d')}.pdf"
+        s3_url = await upload_to_s3(pdf_buffer, filename)
+        if s3_url:
+            invoice_data["s3_url"] = s3_url
+    
+    # Save invoice
+    await db.invoices.insert_one(invoice_data)
+    
+    return {"message": "Invoice saved successfully", "bill_number": bill_number}
 async def generate_invoice(request: InvoiceGenerateRequest, current_user: dict = Depends(get_current_user)):
     # Fetch regular trips
     regular_trips = await db.trips.find({
