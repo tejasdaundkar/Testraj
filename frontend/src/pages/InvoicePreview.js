@@ -376,28 +376,37 @@ const InvoicePreview = () => {
         </div>
       )}
 
-      {/* Grand Total Page */}
-      <div className="bg-white shadow-lg mx-auto max-w-[210mm] p-[15mm] print:shadow-none print:p-0 print:m-0">
+      {/* Total Row - Last Page */}
+      <div
+        className="invoice-page bg-white shadow-lg mx-auto print:shadow-none"
+        style={{
+          width: '210mm',
+          minHeight: '297mm',
+          padding: '12mm',
+          boxSizing: 'border-box',
+          position: 'relative'
+        }}
+      >
         <table className="w-full border-collapse border-2 border-slate-900">
           <tbody>
-            <tr>
-              <td colSpan="4" className="border border-slate-900 p-2 font-heading font-bold text-sm text-right bg-slate-200">
+            <tr className="bg-slate-200">
+              <td colSpan="4" className="border border-slate-900 p-2 font-heading font-bold text-sm text-right">
                 TOTAL
               </td>
-              <td className="border border-slate-900 p-2 font-mono text-sm font-bold text-right bg-slate-200">
+              <td className="border border-slate-900 p-2 font-mono text-sm font-bold text-right">
                 {formatAmount(grandTotal)}
               </td>
-              <td className="border border-slate-900 p-2 bg-slate-200"></td>
+              <td className="border border-slate-900 p-2"></td>
             </tr>
           </tbody>
         </table>
 
-        <div className="flex justify-between items-center text-xs font-body text-slate-600 mt-4">
-          <p>Final Page</p>
-          <div className="text-right">
-            <p>For</p>
-            <p className="font-semibold">{company.company_name}</p>
-          </div>
+        <div className="absolute bottom-4 left-4 text-xs font-body text-slate-600">
+          Final Page
+        </div>
+        <div className="absolute bottom-4 right-4 text-xs font-body text-slate-600 text-right">
+          <p>For</p>
+          <p className="font-semibold">{company.company_name}</p>
         </div>
       </div>
     </div>
