@@ -680,15 +680,15 @@ async def export_invoice_excel(bill_number: int, current_user: dict = Depends(ge
     
     row += 1
     
-    # Helper function to add trip and extras
-    def add_trip_with_extras(trip):
+    # Helper function to add trip, extras, and blank row
+    def add_trip_block(trip):
         nonlocal row
         # Trip row
         cell = ws.cell(row=row, column=1, value=format_date(trip['date']))
         cell.border = border_style
         cell.font = Font(size=9)
         
-        desc = f"{trip['from_location']} → {trip['to_location']}"
+        desc = f"{trip['from_location']} TO {trip['to_location']}"
         cell = ws.cell(row=row, column=2, value=desc)
         cell.border = border_style
         cell.font = Font(size=9)
@@ -731,14 +731,19 @@ async def export_invoice_excel(bill_number: int, current_user: dict = Depends(ge
                 
                 ws.cell(row=row, column=6, value='').border = border_style
                 row += 1
+        
+        # Blank row after trip block
+        for col in range(1, 7):
+            ws.cell(row=row, column=col, value='').border = border_style
+        row += 1
     
     # Add regular trips
     for trip in regular_trips:
-        add_trip_with_extras(trip)
+        add_trip_block(trip)
     
     # Add dispatch trips (no heading, just continue)
     for trip in dispatch_trips:
-        add_trip_with_extras(trip)
+        add_trip_block(trip)
     
     # Grand total
     row += 1
