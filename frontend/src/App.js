@@ -56,6 +56,7 @@ function AppRoutes() {
         <Route path="trips/edit/:id" element={<TripEntry />} />
         <Route path="trips" element={<TripList />} />
         <Route path="invoices/generate" element={<InvoiceGenerate />} />
+        <Route path="invoices/preview/edit" element={<InvoiceEditablePreview />} />
         <Route path="invoices/:billNumber/preview" element={<InvoicePreview />} />
         <Route path="invoices" element={<InvoiceList />} />
         <Route path="vehicles" element={<VehicleMaster />} />
