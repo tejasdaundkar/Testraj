@@ -197,7 +197,14 @@ const InvoicePreview = () => {
       {regularPages.map((pageTrips, pageIndex) => (
         <div
           key={`regular-${pageIndex}`}
-          className="bg-white shadow-lg mx-auto max-w-[210mm] min-h-[297mm] p-[15mm] mb-8 print:shadow-none print:p-0 print:m-0 print:page-break-after-always"
+          className="invoice-page bg-white shadow-lg mx-auto print:shadow-none print:page-break-after-always"
+          style={{
+            width: '210mm',
+            minHeight: '297mm',
+            padding: '12mm',
+            boxSizing: 'border-box',
+            position: 'relative'
+          }}
         >
           {/* Header (only on first page) */}
           {pageIndex === 0 && (
