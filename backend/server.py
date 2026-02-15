@@ -602,6 +602,8 @@ async def save_manual_invoice(invoice_data: dict, current_user: dict = Depends(g
     await db.invoices.insert_one(invoice_data)
     
     return {"message": "Invoice saved successfully", "bill_number": bill_number}
+
+@api_router.post("/invoices/generate", response_model=InvoiceResponse)
 async def generate_invoice(request: InvoiceGenerateRequest, current_user: dict = Depends(get_current_user)):
     # Fetch regular trips
     regular_trips = await db.trips.find({
