@@ -462,37 +462,26 @@ const InvoicePreview = () => {
       ))}
 
       {/* Grand Total Page */}
-      <div className="bg-white shadow-lg mx-auto max-w-[210mm] min-h-[297mm] p-[15mm] print:shadow-none print:p-0 print:m-0">
-        <div className="flex flex-col justify-between h-full">
-          <div>
-            <div className="border-2 border-slate-900 p-6 rounded-lg">
-              <h2 className="font-heading font-bold text-2xl text-slate-900 mb-6">
-                Invoice Summary
-              </h2>
-              <div className="space-y-3 font-body">
-                <div className="flex justify-between">
-                  <span className="text-slate-600">Regular Trips:</span>
-                  <span className="font-semibold text-slate-900">{regularTrips.length}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">Dispatch Trips:</span>
-                  <span className="font-semibold text-slate-900">{dispatchTrips.length}</span>
-                </div>
-                <div className="flex justify-between pt-3 border-t-2 border-slate-900">
-                  <span className="font-heading font-bold text-xl text-slate-900">
-                    Grand Total:
-                  </span>
-                  <span className="font-heading font-black text-2xl text-blue-700">
-                    ₹{invoice.total_amount.toFixed(2)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
+      <div className="bg-white shadow-lg mx-auto max-w-[210mm] p-[15mm] print:shadow-none print:p-0 print:m-0">
+        <table className="w-full border-collapse border border-slate-900">
+          <tbody>
+            <tr>
+              <td colSpan="4" className="border border-slate-900 p-2 font-heading font-bold text-sm text-right">
+                TOTAL
+              </td>
+              <td className="border border-slate-900 p-2 font-mono text-sm font-bold text-right">
+                {formatAmount(grandTotal)}
+              </td>
+              <td className="border border-slate-900 p-2"></td>
+            </tr>
+          </tbody>
+        </table>
 
-          <div className="flex justify-between items-center text-sm font-body text-slate-600 mt-12">
-            <p>Final Page</p>
-            <p className="text-xs italic">Software by BML Technology</p>
+        <div className="flex justify-between items-center text-xs font-body text-slate-600 mt-4">
+          <p>Final Page</p>
+          <div className="text-right">
+            <p>For</p>
+            <p className="font-semibold">{company.company_name}</p>
           </div>
         </div>
       </div>
