@@ -380,9 +380,9 @@ const InvoicePreview = () => {
           )}
 
           {/* Table */}
-          <table className="w-full border-collapse border border-slate-900 mb-4">
+          <table className="w-full border-collapse border-2 border-slate-900 mb-4">
             <thead>
-              <tr className="bg-slate-100">
+              <tr className="bg-slate-200">
                 <th className="border border-slate-900 p-1 font-heading font-bold text-xs text-left">
                   Date
                 </th>
@@ -413,7 +413,7 @@ const InvoicePreview = () => {
                         {formatDate(trip.date)}
                       </td>
                       <td className="border border-slate-900 p-1 font-body text-xs text-slate-700">
-                        {trip.from_location} → {trip.to_location}
+                        {trip.from_location} TO {trip.to_location}
                       </td>
                       <td className="border border-slate-900 p-1 font-mono text-xs text-slate-700">
                         {trip.vehicle}
@@ -429,7 +429,7 @@ const InvoicePreview = () => {
                       </td>
                     </tr>
                   );
-                } else {
+                } else if (row.type === 'extra') {
                   // Extra charge row
                   const extra = row.data;
                   return (
@@ -446,12 +446,24 @@ const InvoicePreview = () => {
                       <td className="border border-slate-900 p-1"></td>
                     </tr>
                   );
+                } else {
+                  // Blank row
+                  return (
+                    <tr key={`blank-${idx}`}>
+                      <td className="border border-slate-900 p-1 h-5">&nbsp;</td>
+                      <td className="border border-slate-900 p-1">&nbsp;</td>
+                      <td className="border border-slate-900 p-1">&nbsp;</td>
+                      <td className="border border-slate-900 p-1">&nbsp;</td>
+                      <td className="border border-slate-900 p-1">&nbsp;</td>
+                      <td className="border border-slate-900 p-1">&nbsp;</td>
+                    </tr>
+                  );
                 }
               })}
               {/* Fill empty rows */}
               {Array.from({ length: ROWS_PER_PAGE - pageTrips.length }).map((_, idx) => (
                 <tr key={`empty-${idx}`}>
-                  <td className="border border-slate-900 p-1 h-6">&nbsp;</td>
+                  <td className="border border-slate-900 p-1 h-5">&nbsp;</td>
                   <td className="border border-slate-900 p-1">&nbsp;</td>
                   <td className="border border-slate-900 p-1">&nbsp;</td>
                   <td className="border border-slate-900 p-1">&nbsp;</td>
